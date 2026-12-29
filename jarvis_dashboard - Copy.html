@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JARVIS — Direct Channel</title>
+<style>
+  :root {
+    --bg: #030b12;
+    --panel: rgba(6, 22, 34, 0.78);
+    --panel-2: rgba(4, 16, 26, 0.88);
+    --border: rgba(38, 198, 218, 0.28);
+    --border-bright: rgba(56, 232, 255, 0.65);
+    --cyan: #38e8ff;
+    --cyan-dim: #1d7a8a;
+    --green: #2ee59d;
+    --amber: #ffb74d;
+    --red: #ff5a6e;
+    --text: #d6f4ff;
+    --muted: #6c96a8;
+    --mono: "Consolas", "Cascadia Code", "Courier New", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; background: radial-gradient(circle at 50% 35%, #072030 0%, #030b12 65%, #02060a 100%);
+    color: var(--text); font-family: var(--mono); overflow: hidden;
+  }
+  body::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none;
+    background-image: linear-gradient(rgba(56,232,255,.03) 1px, transparent 1px),
+                      linear-gradient(90deg, rgba(56,232,255,.03) 1px, transparent 1px);
+    background-size: 36px 36px;
+  }
+  .app { position: relative; z-index: 1; height: 100vh; display: grid; grid-template-rows: 74px 1fr; padding: 14px 18px 16px; gap: 12px; }
+
+  header { display: flex; justify-content: space-between; align-items: center; }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .logo-ring { width: 46px; height: 46px; border-radius: 50%; border: 2px solid var(--cyan); display: grid; place-items: center; box-shadow: 0 0 18px rgba(56,232,255,.45), inset 0 0 12px rgba(56,232,255,.3); }
+  .logo-ring::after { content: ""; width: 14px; height: 14px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 14px var(--cyan); }
+  .brand-sub { font-size: 10px; letter-spacing: 3.5px; color: var(--amber); margin-bottom: 2px; }
+  .brand-title { font-size: 32px; font-weight: 800; letter-spacing: 12px; color: #eefcff; text-shadow: 0 0 18px rgba(56,232,255,.5); line-height: 1; }
+
+  .pills { display: flex; flex-direction: column; gap: 5px; min-width: 280px; }
+  .pill { display: flex; align-items: center; gap: 8px; padding: 4px 12px; font-size: 11px; background: var(--panel); border: 1px solid var(--border); border-radius: 999px; color: var(--text); backdrop-filter: blur(8px); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; flex: 0 0 auto; }
+  .dot.green { background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .dot.cyan { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+  .dot.amber { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+
+  .main { display: grid; grid-template-columns: 275px 1fr 315px; gap: 16px; min-height: 0; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; backdrop-filter: blur(10px); display: flex; flex-direction: column; box-shadow: 0 10px 30px rgba(0,0,0,.45), inset 0 1px 0 rgba(56,232,255,.12); min-height: 0; }
+  .panel-title { font-size: 14px; letter-spacing: 2.5px; color: var(--cyan); margin: 0 0 4px; font-weight: 700; }
+  .panel-sub { font-size: 10px; letter-spacing: 1.5px; color: var(--muted); margin-bottom: 10px; }
+
+  .matrix { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .cmd-card { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 9px; cursor: pointer; text-align: left; color: var(--text); font-family: var(--mono); transition: .15s; }
+  .cmd-card:hover { border-color: var(--cyan); background: rgba(14, 52, 74, .6); transform: translateY(-1px); }
+  .cmd-card b { display: block; font-size: 11px; color: var(--cyan); margin-bottom: 2px; }
+  .cmd-card span { display: block; font-size: 9px; letter-spacing: .8px; color: var(--muted); }
+
+  .section-label { font-size: 10px; letter-spacing: 2px; color: var(--muted); margin: 12px 0 6px; }
+  .skydive-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .btn { background: rgba(7, 29, 44, .9); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-family: var(--mono); font-size: 11px; cursor: pointer; transition: .15s; }
+  .btn:hover { border-color: var(--cyan); background: rgba(14, 54, 78, .9); }
+  .btn.primary { border-color: var(--cyan); color: #eefcff; background: linear-gradient(135deg, rgba(16, 118, 145, .55), rgba(8, 52, 74, .8)); box-shadow: 0 0 14px rgba(56,232,255,.25); }
+  .btn.live { border-color: var(--red); color: #ffd4da; box-shadow: 0 0 16px rgba(255,90,110,.4); }
+  .btn.danger { border-color: rgba(255,90,110,.5); color: #ff9aa6; }
+
+  .center { display: flex; flex-direction: column; min-height: 0; gap: 10px; }
+  .core-wrap { flex: 1; position: relative; display: grid; place-items: center; min-height: 210px; }
+  #coreCanvas { width: 100%; height: 100%; max-width: 420px; max-height: 290px; cursor: pointer; }
+  .core-overlay { position: absolute; text-align: center; pointer-events: none; }
+  .core-kicker { font-size: 10px; letter-spacing: 3px; color: var(--cyan); opacity: .85; }
+  .core-state { font-size: 28px; font-weight: 700; letter-spacing: 8px; color: #eefcff; text-shadow: 0 0 20px rgba(56,232,255,.7); margin: 4px 0; }
+  .core-sub { font-size: 11px; letter-spacing: 2px; color: var(--muted); }
+
+  #alertBanner { display: none; padding: 9px 14px; border-radius: 10px; border: 1px solid var(--amber); background: rgba(66, 38, 6, .88); color: #ffe4b5; font-size: 12px; align-items: center; justify-content: space-between; box-shadow: 0 0 18px rgba(255, 183, 77, .35); }
+  #alertBanner.show { display: flex; }
+
+  .response-panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 9px; }
+  .resp-head { display: flex; justify-content: space-between; align-items: center; }
+  .resp-head span { font-size: 11px; letter-spacing: 2.5px; color: var(--muted); }
+  .state-chip { font-size: 10px; letter-spacing: 2px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border); color: var(--cyan); background: rgba(5, 22, 34, .9); }
+  #respBox { height: 115px; overflow-y: auto; background: rgba(2, 10, 16, .65); border: 1px solid rgba(56,232,255,.14); border-radius: 8px; padding: 10px 12px; font-size: 12px; line-height: 1.5; white-space: pre-wrap; }
+  .msg-u { color: var(--cyan); }
+  .msg-a { color: #eefcff; margin-bottom: 8px; }
+  .msg-m { color: var(--muted); font-size: 11px; }
+
+  #cmdInput { width: 100%; background: rgba(3, 14, 22, .92); border: 1px solid var(--border-bright); border-radius: 8px; padding: 10px 12px; color: #eefcff; font-family: var(--mono); font-size: 13px; outline: none; }
+  #cmdInput:focus { box-shadow: 0 0 14px rgba(56,232,255,.35); }
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+  .log-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .live-tag { font-size: 10px; letter-spacing: 2px; color: var(--green); }
+  .tele-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+  .tele-cell { background: var(--panel-2); border: 1px solid rgba(56,232,255,.16); border-radius: 7px; padding: 6px 8px; }
+  .tele-k { font-size: 9px; letter-spacing: 1.5px; color: var(--muted); }
+  .tele-v { font-size: 11px; color: var(--cyan); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  #remBox { max-height: 92px; overflow-y: auto; border-top: 1px solid rgba(56,232,255,.16); padding-top: 6px; margin-bottom: 6px; font-size: 11px; }
+  .rem-item { display: flex; justify-content: space-between; align-items: center; background: rgba(7, 29, 44, .65); border: 1px solid rgba(255,183,77,.28); border-radius: 6px; padding: 4px 8px; margin-bottom: 5px; }
+  .rem-item b { color: var(--amber); font-size: 10px; }
+  .rem-del { background: none; border: none; color: var(--red); cursor: pointer; font-family: var(--mono); font-size: 12px; }
+
+  #eventStream { flex: 1; overflow-y: auto; border-top: 1px solid rgba(56,232,255,.16); padding-top: 8px; font-size: 11px; line-height: 1.45; }
+  .ev { border-left: 2px solid var(--cyan-dim); padding-left: 8px; margin-bottom: 9px; }
+  .ev .t { color: var(--muted); font-size: 10px; }
+  .ev .tag { color: var(--cyan); font-weight: 700; margin-left: 6px; font-size: 10px; }
+  .ev .body { color: var(--text); margin-top: 2px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <div class="logo-ring"></div>
+      <div>
+        <div class="brand-sub">JARVIS AGENT DIRECT CHANNEL</div>
+        <div class="brand-title">JARVIS</div>
+      </div>
+    </div>
+    <div class="pills">
+      <div class="pill"><span class="dot green"></span><span id="gwPill">Gateway: connecting...</span></div>
+      <div class="pill"><span class="dot cyan"></span><span id="profPill">Profile: loading...</span></div>
+      <div class="pill"><span class="dot amber"></span><span id="voicePill">Voice: Whisper STT / Local TTS</span></div>
+    </div>
+  </header>
+
+  <div class="main">
+    <!-- Left: Command Matrix & Skydive -->
+    <aside class="panel">
+      <div class="panel-title">COMMAND MATRIX</div>
+      <div class="panel-sub">CLICK &rarr; TYPE OR SPEAK PAYLOAD</div>
+      <div class="matrix">
+        <button class="cmd-card" data-fill="open chrome and in that open youtube and play "><b>/play</b><span>PLAY YT SONG</span></button>
+        <button class="cmd-card" data-fill="calculate "><b>/calc</b><span>CALCULATOR MATH</span></button>
+        <button class="cmd-card" data-fill="remind me in 1 minute to "><b>/remind</b><span>SET REMINDER</span></button>
+        <button class="cmd-card" data-fill="open "><b>/open</b><span>ANY SYSTEM APP</span></button>
+        <button class="cmd-card" data-fill="open chrome and in that search "><b>/search</b><span>CHROME SEARCH</span></button>
+        <button class="cmd-card" data-run="system status"><b>/status</b><span>SPEAK STATS</span></button>
+      </div>
+
+      <div class="section-label">SKYDIVE OS CONTROLS</div>
+      <div class="skydive-grid">
+        <button class="btn" data-run="snap left">&larr; Snap Left</button>
+        <button class="btn" data-run="snap right">Snap Right &rarr;</button>
+        <button class="btn" data-run="play pause">Play / Pause</button>
+        <button class="btn" data-run="next song">Next Track &raquo;</button>
+        <button class="btn" data-run="take screenshot">Screenshot</button>
+        <button class="btn" data-run="read clipboard">Read Clip</button>
+        <button class="btn" data-run="coding mode">Coding Mode</button>
+        <button class="btn" data-run="show desktop">Desktop</button>
+      </div>
+
+      <div class="section-label">SYSTEM APPS</div>
+      <div style="font-size:11px;color:#9ee8f7" id="appsBadge">Indexing apps...</div>
+    </aside>
+
+    <!-- Center -->
+    <section class="center">
+      <div id="alertBanner">
+        <span id="alertText">Reminder!</span>
+        <button class="btn" onclick="this.parentElement.classList.remove('show')">Dismiss</button>
+      </div>
+
+      <div class="core-wrap">
+        <canvas id="coreCanvas" width="420" height="290"></canvas>
+        <div class="core-overlay">
+          <div class="core-kicker">JARVIS CORE</div>
+          <div class="core-state" id="coreState">STANDBY</div>
+          <div class="core-sub" id="coreSub">awaiting uplink</div>
+        </div>
+      </div>
+
+      <div class="response-panel">
+        <div class="resp-head">
+          <span>JARVIS RESPONSE</span>
+          <span class="state-chip" id="stateChip">IDLE</span>
+        </div>
+        <div id="respBox"><span class="msg-m">Try: "play kesariya on youtube", "calculate 45 * 12", or "remind me in 1 minute to take a break".</span></div>
+
+        <input id="cmdInput" type="text" placeholder="Type command and press Enter..." autocomplete="off">
+        <div class="controls">
+          <button class="btn" id="voiceBtn">&#9679; Voice: OFF</button>
+          <button class="btn primary" id="sendBtn">Transmit to JARVIS &rarr;</button>
+          <button class="btn" id="soundBtn">Sound: ON</button>
+          <button class="btn danger" id="stopBtn">Stop</button>
+          <button class="btn" id="clearBtn">Clear</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right: Telemetry, Reminders & Action Log -->
+    <aside class="panel">
+      <div class="log-head">
+        <div class="panel-title" style="margin:0">ACTION LOG</div>
+        <div class="live-tag">&bull; LIVE TELEMETRY</div>
+      </div>
+
+      <div class="tele-grid">
+        <div class="tele-cell"><div class="tele-k">CPU / RAM</div><div class="tele-v" id="tCpu">--</div></div>
+        <div class="tele-cell"><div class="tele-k">INDEXED APPS</div><div class="tele-v" id="tApps">--</div></div>
+        <div class="tele-cell"><div class="tele-k">NETWORK</div><div class="tele-v" id="tNet">--</div></div>
+        <div class="tele-cell"><div class="tele-k">BRAIN</div><div class="tele-v" id="tBrain">--</div></div>
+      </div>
+
+      <div class="section-label" style="margin-top:2px">ACTIVE REMINDERS</div>
+      <div id="remBox"><span style="color:var(--muted)">No active reminders.</span></div>
+
+      <div class="section-label" style="margin-top:4px">EVENT STREAM</div>
+      <div id="eventStream"></div>
+    </aside>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const post = async (url, body) => (await fetch(url, {
+  method: "POST", headers: { "Content-Type": "application/json", "X-Jarvis": "1" },
+  body: JSON.stringify(body || {})
+})).json();
+
+let uiState = "idle", micLevel = 0, micThr = 0.02, soundOn = true, voiceTimer = null, lastLogKey = "";
+const seenAlerts = new Set();
+
+function chime() {
+  try {
+    const ac = new (window.AudioContext || window.webkitAudioContext)();
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = "sine"; o.frequency.setValueAtTime(880, ac.currentTime);
+    o.frequency.exponentialRampToValueAtTime(1320, ac.currentTime + 0.18);
+    g.gain.setValueAtTime(0.15, ac.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.45);
+    o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + 0.45);
+  } catch (e) {}
+}
+
+function setCoreState(state, sub) {
+  uiState = state;
+  const map = { idle: "STANDBY", listening: "LISTENING", thinking: "WORKING", speaking: "SPEAKING", error: "FAULT" };
+  $("coreState").textContent = map[state] || "STANDBY";
+  $("stateChip").textContent = map[state] || "IDLE";
+  if (sub !== undefined) $("coreSub").textContent = sub;
+}
+
+function escapeHtml(s) {
+  return String(s || "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+}
+
+function appendResp(who, text, meta) {
+  const box = $("respBox");
+  if (box.firstElementChild && box.firstElementChild.classList.contains("msg-m") && box.children.length === 1) box.innerHTML = "";
+  const d = document.createElement("div");
+  d.className = who === "u" ? "msg-u" : "msg-a";
+  d.textContent = (who === "u" ? "YOU > " : "JARVIS > ") + text + (meta ? `  (${meta})` : "");
+  box.appendChild(d); box.scrollTop = box.scrollHeight;
+}
+
+async function sendCommand(text) {
+  const cmd = (text ?? $("cmdInput").value).trim();
+  if (!cmd) return;
+  $("cmdInput").value = "";
+  appendResp("u", cmd);
+  setCoreState("thinking", "executing...");
+  try {
+    const res = await post("/api/command", { text: cmd });
+    if (res.error) {
+      appendResp("a", "Error: " + res.error);
+      setCoreState("error", res.error);
+    } else {
+      appendResp("a", res.say, `${res.ms} ms`);
+      setCoreState(soundOn ? "speaking" : (voiceTimer ? "listening" : "idle"), soundOn ? "speaking..." : "ready");
+      pollStats();
+      setTimeout(() => { if (uiState === "speaking") setCoreState(voiceTimer ? "listening" : "idle", voiceTimer ? "live uplink active" : "awaiting uplink"); }, 1800);
+    }
+  } catch (e) {
+    appendResp("a", "Server unreachable.");
+    setCoreState("error", "server offline");
+  }
+}
+
+$("sendBtn").onclick = () => sendCommand();
+$("cmdInput").addEventListener("keydown", e => { if (e.key === "Enter") sendCommand(); });
+$("clearBtn").onclick = () => { $("respBox").innerHTML = '<span class="msg-m">Standing by.</span>'; };
+
+document.querySelectorAll("[data-fill],[data-run]").forEach(btn => {
+  btn.onclick = () => {
+    if (btn.dataset.run) return sendCommand(btn.dataset.run);
+    $("cmdInput").value = btn.dataset.fill || "";
+    $("cmdInput").focus();
+  };
+});
+
+$("soundBtn").onclick = async () => {
+  soundOn = !soundOn;
+  $("soundBtn").textContent = "Sound: " + (soundOn ? "ON" : "OFF");
+  await post("/api/sound", { on: soundOn }).catch(() => {});
+};
+$("stopBtn").onclick = async () => {
+  await post("/api/stop").catch(() => {});
+  clearInterval(voiceTimer); voiceTimer = null;
+  $("voiceBtn").classList.remove("live"); $("voiceBtn").innerHTML = "&#9679; Voice: OFF";
+  setCoreState("idle", "stopped");
+};
+
+async function toggleVoice() {
+  try {
+    const r = await post("/api/voice");
+    if (r.error) { appendResp("a", r.error); return setCoreState("error", r.error); }
+    if (r.live) {
+      $("voiceBtn").classList.add("live"); $("voiceBtn").innerHTML = "&#9679; Voice: LIVE";
+      setCoreState("listening", "live uplink active — speak now");
+      clearInterval(voiceTimer); voiceTimer = setInterval(pollVoice, 150);
+    } else {
+      $("voiceBtn").classList.remove("live"); $("voiceBtn").innerHTML = "&#9679; Voice: OFF";
+      setCoreState("idle", "stopping...");
+    }
+  } catch (e) { setCoreState("error", "server offline"); }
+}
+$("voiceBtn").onclick = toggleVoice;
+$("coreCanvas").onclick = toggleVoice;
+
+async function pollVoice() {
+  try {
+    const v = await (await fetch("/api/voice")).json();
+    micLevel = v.level || 0; micThr = v.threshold || 0.02;
+    if (!v.live) {
+      clearInterval(voiceTimer); voiceTimer = null;
+      $("voiceBtn").classList.remove("live"); $("voiceBtn").innerHTML = "&#9679; Voice: OFF";
+      return setCoreState(v.state === "error" ? "error" : "idle", v.error || "awaiting uplink");
+    }
+    setCoreState(v.speaking ? "speaking" : v.state, v.step || (v.speaking ? "speaking..." : "listening..."));
+    const key = `${v.heard}|${v.say}|${v.ms}`;
+    if (v.say && key !== lastLogKey) {
+      lastLogKey = key;
+      appendResp("u", v.heard); appendResp("a", v.say, `${v.ms} ms`);
+      pollStats();
+    }
+  } catch (e) { clearInterval(voiceTimer); voiceTimer = null; }
+}
+
+async function deleteReminder(id) {
+  await post("/api/reminders/delete", { id });
+  pollStats();
+}
+
+async function pollStats() {
+  try {
+    const s = await (await fetch("/api/stats")).json();
+    $("gwPill").textContent = `${s.online ? "ONLINE" : "OFFLINE"} MODE | http://${location.host}`;
+    $("profPill").textContent = `Profile: ${s.user}@${s.host}`;
+    $("voicePill").textContent = s.voice_enabled ? "Voice: Whisper STT / Local TTS" : "Voice: Text + TTS active";
+    $("tBrain").textContent = s.brain;
+    $("tCpu").textContent = `${s.cpu.toFixed(0)}% / ${s.ram_used_gb}GB`;
+    $("tApps").textContent = `${s.indexed_apps} apps`;
+    $("appsBadge").textContent = `${s.indexed_apps} system apps indexed & ready`;
+    $("tNet").textContent = `${s.net_down_kbs}k / ${s.net_up_kbs}k`;
+
+    // Render active reminders
+    const rb = $("remBox");
+    if (!s.reminders || !s.reminders.length) {
+      rb.innerHTML = '<span style="color:var(--muted)">No active reminders.</span>';
+    } else {
+      rb.innerHTML = s.reminders.map(r =>
+        `<div class="rem-item"><span><b>${escapeHtml(r.due_str)}</b> ${escapeHtml(r.text)}</span>` +
+        `<button class="rem-del" onclick="deleteReminder('${r.id}')">&times;</button></div>`
+      ).join("");
+    }
+
+    // Trigger alert banner on new due reminders
+    (s.alerts || []).forEach(a => {
+      if (!seenAlerts.has(a.id)) {
+        seenAlerts.add(a.id);
+        $("alertText").textContent = `REMINDER (${a.time}): ${a.text}`;
+        $("alertBanner").classList.add("show");
+        appendResp("a", `REMINDER: ${a.text}`);
+        chime();
+      }
+    });
+
+    // Event stream
+    const es = $("eventStream");
+    es.innerHTML = (s.history || []).map(x =>
+      `<div class="ev"><div class="t">${x.time}<span class="tag">${(x.source || "voice").toUpperCase()}</span></div>` +
+      `<div class="body"><b>${escapeHtml(x.heard)}</b><br>&rarr; ${escapeHtml(x.say)} <span style="color:var(--muted)">(${x.ms} ms)</span></div></div>`
+    ).join("") || '<div class="ev"><div class="t">BOOT <span class="tag">READY</span></div><div class="body">Awaiting command...</div></div>';
+  } catch (e) { $("gwPill").textContent = "Gateway: OFFLINE"; }
+}
+
+pollStats();
+setInterval(pollStats, 2000);
+
+// Animated HUD Core
+const cv = $("coreCanvas"), ctx = cv.getContext("2d");
+let smooth = 0;
+function drawCore(ts) {
+  const t = ts * 0.001, w = cv.width, h = cv.height, cx = w / 2, cy = h / 2;
+  ctx.clearRect(0, 0, w, h);
+  const colors = { idle: "#38e8ff", listening: "#ff5a6e", thinking: "#ffb74d", speaking: "#2ee59d", error: "#ff3b5c" };
+  const col = colors[uiState] || "#38e8ff";
+  const target = uiState === "listening" ? Math.min(micLevel / (micThr * 3 || 0.06), 1)
+               : uiState === "speaking" ? 0.55 + 0.35 * Math.sin(t * 9)
+               : uiState === "thinking" ? 0.35 + 0.2 * Math.sin(t * 5) : 0.08;
+  smooth += (target - smooth) * 0.2;
+
+  const g = ctx.createRadialGradient(cx, cy, 8, cx, cy, 90 + smooth * 26);
+  g.addColorStop(0, col + "55"); g.addColorStop(1, "transparent");
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, 115, 0, Math.PI * 2); ctx.fill();
+
+  const ticks = 72, rTick = 108;
+  for (let i = 0; i < ticks; i++) {
+    const a = (i / ticks) * Math.PI * 2 + t * 0.12;
+    const wave = Math.sin(t * 4 + i * 0.4) * 0.5 + 0.5;
+    const len = (i % 6 === 0 ? 11 : 5) + smooth * wave * 14;
+    ctx.strokeStyle = i % 6 === 0 ? col : "rgba(56,232,255,0.35)";
+    ctx.lineWidth = i % 6 === 0 ? 2 : 1;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * rTick, cy + Math.sin(a) * rTick);
+    ctx.lineTo(cx + Math.cos(a) * (rTick + len), cy + Math.sin(a) * (rTick + len));
+    ctx.stroke();
+  }
+  ctx.lineWidth = 3; ctx.strokeStyle = col;
+  ctx.beginPath(); ctx.arc(cx, cy, 92, t * 0.8, t * 0.8 + 1.3); ctx.stroke();
+  ctx.strokeStyle = "rgba(255, 183, 77, 0.75)";
+  ctx.beginPath(); ctx.arc(cx, cy, 80, -t * 1.1, -t * 1.1 + 0.9); ctx.stroke();
+  requestAnimationFrame(drawCore);
+}
+requestAnimationFrame(drawCore);
+</script>
+</body>
+</html>
